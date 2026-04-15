@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="UTF-8">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: "Source Sans Pro", sans-serif; font-size: 13px; padding: 2px; }
+
+#toggle-btn {
+    width: 100%;
+    padding: 5px 10px;
+    margin-bottom: 6px;
+    border: 1px solid #d0d0d0;
+    border-radius: 4px;
+    background: #f0f2f6;
+    cursor: pointer;
+    font-size: 13px;
+    text-align: left;
+}
+#toggle-btn:hover { background: #e2e5eb; }
+
+#list {
+    max-height: 300px;
+    overflow-y: auto;
+    border: 1px solid #e0e0e0;
+    border-radius: 4px;
+    background: #fafafa;
+}
+
+.row {
+    display: flex;
+    align-items: center;
+    padding: 3px 6px;
+    cursor: pointer;
+    border-radius: 3px;
+    user-select: none;
+}
+.row:hover { background: #eef0f5; }
+.row.off { opacity: 0.35; }
+.row input[type=checkbox] { margin-right: 7px; cursor: pointer; flex-shrink: 0; }
+.dot { width: 10px; height: 10px; border-radius: 2px; margin-right: 7px; flex-shrink: 0; }
+.lbl { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+</style>
+</head>
+<body>
+
+<button id="toggle-btn">Zaznacz wszystkie</button>
+<div id="list"></div>
+
+<script>
+var vessels = [];
+var selected = new Set();
+
+function renderList() {
+    var list = document.getElementById("list");
+    list.innerHTML = "";
+    vessels.forEach(function(v) {
+        var row = document.createElement("div");
+        row.className = "row" + (selected.has(v.mmsi) ? "" : " off");
+
+        var cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = selected.has(v.mmsi);
+        cb.addEventListener("change", function(e) {
+            e.stopPropagation();
+            if (cb.checked) selected.add(v.mmsi); else selected.delete(v.mmsi);
+            row.className = "row" + (cb.checked ? "" : " off");
+            syncToggleBtn();
+            sendValue();
+        });
+
+        var dot = document.createElement("span");
+        dot.className = "dot";
+        dot.style.background = v.color;
+
+        var lbl = document.createElement("span");
+        lbl.className = "lbl";
+        lbl.textContent = v.label;
+        lbl.title = v.label;
+
+        row.appendChild(cb);
+        row.appendChild(dot);
+        row.appendChild(lbl);
+        row.addEventListener("click", function(e) {
+            if (e.target !== cb) { cb.checked = !cb.checked; cb.dispatchEvent(new Event("change")); }
+        });
+
+        list.appendChild(row);
+    });
+    syncToggleBtn();
+    sendHeight();
+}
+
+function syncToggleBtn() {
+    document.getElementById("toggle-btn").textContent =
+        (selected.size === vessels.length && vessels.length > 0)
+            ? "Odznacz wszystkie" : "Zaznacz wszystkie";
+}
+
+function sendValue() {
+    window.parent.postMessage({
+        isStreamlitMessage: true,
+        type: "streamlit:setComponentValue",
+        value: Array.from(selected),
+        dataType: "json",
+    }, "*");
+}
+
+function sendHeight() {
+    requestAnimationFrame(function() {
+        var h = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+        window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:setFrameHeight", height: h + 4 }, "*");
+    });
+}
+
+document.getElementById("toggle-btn").addEventListener("click", function() {
+    if (selected.size === vessels.length && vessels.length > 0) {
+        selected.clear();
+    } else {
+        vessels.forEach(function(v) { selected.add(v.mmsi); });
+    }
+    renderList();
+    sendValue();
+});
+
+// Odbieramy render od Streamlita — sprawdzamy tylko type, bez isStreamlitMessage
+window.addEventListener("message", function(e) {
+    if (!e.data || e.data.type !== "streamlit:render") return;
+    var args = e.data.args || {};
+    vessels = args.vessels || [];
+    var sel = args.selected;
+    selected = (sel != null) ? new Set(sel) : new Set(vessels.map(function(v) { return v.mmsi; }));
+    renderList();
+});
+
+// Streamlit wymaga isStreamlitMessage:true w wiadomościach DO niego,
+// ale sam go NIE wysyła z powrotem — stąd brak tego pola w filtrze powyżej.
+window.parent.postMessage({ isStreamlitMessage: true, type: "streamlit:componentReady", apiVersion: 1 }, "*");
+sendHeight();
+</script>
+</body>
+</html>

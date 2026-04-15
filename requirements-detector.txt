@@ -1,0 +1,10 @@
+fastapi>=0.110
+uvicorn[standard]>=0.29
+pydantic>=2.0
+pandas>=2.0
+numpy>=1.26
+# scipy+rasterio potrzebne TYLKO do build_from_gdem (offline, w scripts/build_land_raster.py).
+# Detektor do odczytu dist_raster.npz używa samego numpy — jeśli budujesz kontener
+# minimalny, możesz te dwie linie usunąć.
+scipy>=1.11
+rasterio>=1.3

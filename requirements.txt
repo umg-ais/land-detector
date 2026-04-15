@@ -1,0 +1,7 @@
+pandas>=2.0
+numpy>=1.26
+plotly>=5.20
+dash>=2.17
+dash-bootstrap-components>=1.6
+requests>=2.31
+asyncpg>=0.29
